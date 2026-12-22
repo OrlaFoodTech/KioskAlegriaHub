@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "Kiosk Alegria Hub",
+    "slug": "kiosk-alegria-hub",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.kioskdaalegria.app",
+      "permissions": [
+        "BLUETOOTH",
+        "BLUETOOTH_ADMIN",
+        "BLUETOOTH_CONNECT",
+        "BLUETOOTH_SCAN"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "backgroundColor": "#FACC15"
+      }
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-status-bar",
+      "expo-sharing",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-vazio.png",
+          "backgroundColor": "#F8FBFC",
+          "imageWidth": 200
+        }
+      ],
+      "expo-image"
+    ],
+    "icon": "./assets/icon.png",
+    "extra": {
+      "eas": {
+        "projectId": "edda0bd3-ef4c-4a16-88ed-707b28e2a022"
+      }
+    },
+    "owner": "orlatechs-team"
+  }
+}

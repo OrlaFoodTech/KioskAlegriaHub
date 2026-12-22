@@ -1,0 +1,29 @@
+{
+  "name": "kiosk-alegria-hub",
+  "version": "1.0.0",
+  "main": "index.js",
+  "dependencies": {
+    "@expo/vector-icons": "^15.0.2",
+    "buffer": "^6.0.3",
+    "expo": "~58.0.22",
+    "expo-constants": "~58.0.14",
+    "expo-file-system": "~58.0.13",
+    "expo-image": "~58.0.18",
+    "expo-sharing": "~58.0.21",
+    "expo-splash-screen": "~58.0.12",
+    "expo-sqlite": "~58.0.15",
+    "expo-status-bar": "~58.0.4",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-bluetooth-classic": "^1.73.0-rc.17",
+    "react-native-safe-area-context": "~5.10.1"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "postinstall": "node scripts/decodificar-assets.js"
+  },
+  "private": true
+}

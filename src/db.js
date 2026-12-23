@@ -1,5 +1,5 @@
 import * as SQLite from 'expo-sqlite';
-import { CARDAPIO, CATEGORIAS } from './menu';
+import { CARDAPIO, CATEGORIAS, SABORES } from './menu';
 import { agoraISO, diaISO, r2 } from './utils';
 
 let _p = null;
@@ -65,6 +65,81 @@ export async function iniciarBanco() {
     });
   }
   await migrarBalcao();
+  await migrarRefriSabores();
+  await migrarSaboresIndividuais();
+  await migrarSalgadinhosDiversos();
+}
+
+// Refrigerante lata exige sabor (Coca, Fanta, etc.). Gelo fica opcional na tela do pedido.
+async function migrarRefriSabores() {
+  const d = await db();
+  if ((await cfg('migr_refri_sabores')) === '1') return;
+  await d.runAsync(
+    "UPDATE produtos SET sabores = 'refrigerantes' WHERE codigo = '102' OR nome = 'Refrigerante Lata'"
+  );
+  await setCfg('migr_refri_sabores', '1');
+}
+
+// Cada sabor de refrigerante vira produto próprio. Schweppes, águas e latas pedem gelo só se o cliente quiser.
+async function migrarSaboresIndividuais() {
+  const d = await db();
+  if ((await cfg('migr_sabores_individuais')) === '1') return;
+  const existentes = await d.getAllAsync('SELECT id, nome FROM produtos');
+  const porNome = new Map(existentes.map((p) => [p.nome, p.id]));
+  await d.withTransactionAsync(async () => {
+    await d.runAsync("UPDATE produtos SET ativo = 0 WHERE nome = 'Refrigerante Lata'");
+    for (const nome of SABORES.refrigerantes) {
+      const id = porNome.get(nome);
+      if (id) await d.runAsync("UPDATE produtos SET categoria = 'Refrigerantes', destino = 'balcao', sabores = 'gelo', ativo = 1 WHERE id = ?", [id]);
+      else await d.runAsync(
+        "INSERT INTO produtos(codigo, nome, categoria, destino, preco, sabores, ativo) VALUES (?,?,?,?,?,?,1)",
+        ['', nome, 'Refrigerantes', 'balcao', 8, 'gelo']
+      );
+    }
+    await d.runAsync(
+      "UPDATE produtos SET sabores = 'gelo' WHERE nome IN ('Schweppes Tônica', 'Schweppes Citrus', 'Água Mineral Natural', 'Água Mineral com Gás')"
+    );
+    const zero = porNome.get('Schweppes Citrus Zero');
+    if (zero) await d.runAsync("UPDATE produtos SET categoria = 'Refrigerantes', destino = 'balcao', sabores = 'gelo', ativo = 1 WHERE id = ?", [zero]);
+    else await d.runAsync(
+      "INSERT INTO produtos(codigo, nome, categoria, destino, preco, sabores, ativo) VALUES (?,?,?,?,?,?,1)",
+      ['', 'Schweppes Citrus Zero', 'Refrigerantes', 'balcao', 9, 'gelo']
+    );
+  });
+  await setCfg('migr_sabores_individuais', '1');
+}
+
+// Sabores de salgadinho e os demais Diversos viram produtos com controle de estoque.
+async function migrarSalgadinhosDiversos() {
+  const d = await db();
+  if ((await cfg('migr_salgadinhos_diversos')) === '1') return;
+  const existentes = await d.getAllAsync('SELECT id, nome FROM produtos');
+  const porNome = new Map(existentes.map((p) => [p.nome, p.id]));
+  const itens = [
+    ...SABORES.salgadinhop.map((nome) => [nome, 8, 'balcao']),
+    ...SABORES.salgadinhog.map((nome) => [`${nome} Grande`, 14, 'balcao']),
+    ['Chiclete Poosh', 0.3, 'caixa'],
+    ['Bem Bolado (Seda)', 5, 'caixa'],
+    ['Amendoim', 5, 'balcao'],
+  ];
+  await d.withTransactionAsync(async () => {
+    await d.runAsync("UPDATE produtos SET ativo = 0 WHERE nome IN ('Salgadinho Pequeno', 'Salgadinho Grande')");
+    for (const [nome, preco, destino] of itens) {
+      const id = porNome.get(nome);
+      if (id) {
+        await d.runAsync(
+          "UPDATE produtos SET categoria = 'Diversos', destino = ?, controla = 1, ativo = 1 WHERE id = ?",
+          [destino, id]
+        );
+      } else {
+        await d.runAsync(
+          'INSERT INTO produtos(codigo, nome, categoria, destino, preco, estoque, minimo, controla, sabores, ativo) VALUES (?,?,?,?,?,0,0,1,NULL,1)',
+          ['', nome, 'Diversos', destino, preco]
+        );
+      }
+    }
+  });
+  await setCfg('migr_salgadinhos_diversos', '1');
 }
 
 // Migração: bebidas (exceto caipirinha, suco e batida) passam do bar para o balcão

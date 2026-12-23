@@ -29,8 +29,11 @@ function Passo({ valor, onMais, onMenos }) {
 function ItemForm({ produto, onCancelar, onAdicionar }) {
   const [qtd, setQtd] = useState(1);
   const [sabor, setSabor] = useState('');
+  const [gelo, setGelo] = useState('');
   const [obs, setObs] = useState('');
-  const opcoes = produto.sabores ? SABORES[produto.sabores] : null;
+  const opcoes = produto.sabores && produto.sabores !== 'gelo' ? SABORES[produto.sabores] : null;
+  const comGelo = produto.sabores === 'gelo' || produto.sabores === 'refrigerantes';
+  const saborFinal = [sabor, gelo].filter(Boolean).join(' · ');
   useVoltarFisico(true, onCancelar);
   return (
     <Tela>
@@ -47,6 +50,12 @@ function ItemForm({ produto, onCancelar, onAdicionar }) {
               <Chips itens={opcoes} valor={sabor} onChange={setSabor} quebra />
             </View>
           ) : null}
+          {comGelo ? (
+            <View>
+              <Rotulo>Gelo (opcional)</Rotulo>
+              <Chips itens={['Sem gelo', ...SABORES.gelo]} valor={gelo || 'Sem gelo'} onChange={(v) => setGelo(v === 'Sem gelo' ? '' : v)} quebra />
+            </View>
+          ) : null}
           <View>
             <Rotulo>Observação</Rotulo>
             <TextInput
@@ -59,7 +68,7 @@ function ItemForm({ produto, onCancelar, onAdicionar }) {
           </View>
         </ScrollView>
         <View style={{ padding: 16 }}>
-          <Botao texto={`Adicionar · ${R$(produto.preco * qtd)}`} desabilitado={!!opcoes && !sabor} onPress={() => onAdicionar(qtd, sabor, obs.trim())} />
+          <Botao texto={`Adicionar · ${R$(produto.preco * qtd)}`} desabilitado={!!opcoes && !sabor} onPress={() => onAdicionar(qtd, saborFinal, obs.trim())} />
         </View>
       </KeyboardAvoidingView>
     </Tela>

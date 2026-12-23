@@ -10,7 +10,7 @@ import { R$, num } from '../utils';
 
 const vazio = { id: null, codigo: '', nome: '', preco: '', categoria: CATEGORIAS[0], destino: 'cozinha', controla: false, estoque: '0', minimo: '0', sabores: '', ativo: true };
 const baixo = (p) => p.controla && p.estoque <= p.minimo;
-const SAB = { Nenhum: '', Polpa: 'polpa', Fruta: 'fruta' };
+const SAB = { Nenhum: '', Polpa: 'polpa', Fruta: 'fruta', 'Gelo (opcional)': 'gelo' };
 
 function Formulario({ inicial, onCancelar, onSalvo }) {
   const [f, setF] = useState(inicial);

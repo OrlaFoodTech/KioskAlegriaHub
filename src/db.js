@@ -1,4 +1,7 @@
-﻿import * as SQLite from 'expo-sqlite';
+﻿// Temporário: remover depois de validar
+import { Alert } from 'react-native';
+
+import * as SQLite from 'expo-sqlite';
 import { CARDAPIO, CATEGORIAS, SABORES } from './menu';
 import { agoraISO, diaISO, r2 } from './utils';
 
@@ -69,11 +72,21 @@ export async function iniciarBanco() {
   await migrarSaboresIndividuais();
   await migrarSalgadinhosDiversos();
   await migrarCatalogoV2();
+  const dbDebug = await db();
+  const teste = await dbDebug.getAllAsync(
+    "SELECT id, nome, preco, ativo FROM produtos WHERE nome IN ('Whisky White Horse', 'Tequila', 'Schweppes Citrus Zero', 'Amendoim')"
+  );
+  const flagV2 = await cfg('migr_catalogo_v2');
+  Alert.alert(
+    'Debug Banco',
+    `migr_v2=${flagV2}\n` +
+      teste.map((p) => `${p.nome}: R$${p.preco} (ativo=${p.ativo})`).join('\n')
+  );
 }
 
 // Refrigerante lata exige sabor (Coca, Fanta, etc.). Gelo fica opcional na tela do pedido.
 async function migrarRefriSabores() {
-  const d = await db();
+  const dbDebug = await db();
   if ((await cfg('migr_refri_sabores')) === '1') return;
   await d.runAsync(
     "UPDATE produtos SET sabores = 'refrigerantes' WHERE codigo = '102' OR nome = 'Refrigerante Lata'"
@@ -381,6 +394,7 @@ export async function relatorio(de, ate, topN = 8) {
   ds.forEach((x) => { dest[x.destino] = x.v; });
   return { n: t.n, total: t.total, taxa: t.taxa, desconto: t.desconto, pag, dest, dias, top, horas, cats };
 }
+
 
 
 

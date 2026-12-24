@@ -1,4 +1,4 @@
-import * as SQLite from 'expo-sqlite';
+﻿import * as SQLite from 'expo-sqlite';
 import { CARDAPIO, CATEGORIAS, SABORES } from './menu';
 import { agoraISO, diaISO, r2 } from './utils';
 
@@ -68,6 +68,7 @@ export async function iniciarBanco() {
   await migrarRefriSabores();
   await migrarSaboresIndividuais();
   await migrarSalgadinhosDiversos();
+  await migrarCatalogoV2();
 }
 
 // Refrigerante lata exige sabor (Coca, Fanta, etc.). Gelo fica opcional na tela do pedido.
@@ -90,21 +91,33 @@ async function migrarSaboresIndividuais() {
     await d.runAsync("UPDATE produtos SET ativo = 0 WHERE nome = 'Refrigerante Lata'");
     for (const nome of SABORES.refrigerantes) {
       const id = porNome.get(nome);
-      if (id) await d.runAsync("UPDATE produtos SET categoria = 'Refrigerantes', destino = 'balcao', sabores = 'gelo', ativo = 1 WHERE id = ?", [id]);
-      else await d.runAsync(
-        "INSERT INTO produtos(codigo, nome, categoria, destino, preco, sabores, ativo) VALUES (?,?,?,?,?,?,1)",
-        ['', nome, 'Refrigerantes', 'balcao', 8, 'gelo']
-      );
+      if (id) {
+        await d.runAsync(
+          "UPDATE produtos SET categoria = 'Refrigerantes', destino = 'balcao', sabores = 'gelo', ativo = 1 WHERE id = ?",
+          [id]
+        );
+      } else {
+        await d.runAsync(
+          "INSERT INTO produtos(codigo, nome, categoria, destino, preco, sabores, ativo) VALUES (?,?,?,?,?,?,1)",
+          ['', nome, 'Refrigerantes', 'balcao', 8, 'gelo']
+        );
+      }
     }
     await d.runAsync(
       "UPDATE produtos SET sabores = 'gelo' WHERE nome IN ('Schweppes Tônica', 'Schweppes Citrus', 'Água Mineral Natural', 'Água Mineral com Gás')"
     );
     const zero = porNome.get('Schweppes Citrus Zero');
-    if (zero) await d.runAsync("UPDATE produtos SET categoria = 'Refrigerantes', destino = 'balcao', sabores = 'gelo', ativo = 1 WHERE id = ?", [zero]);
-    else await d.runAsync(
-      "INSERT INTO produtos(codigo, nome, categoria, destino, preco, sabores, ativo) VALUES (?,?,?,?,?,?,1)",
-      ['', 'Schweppes Citrus Zero', 'Refrigerantes', 'balcao', 9, 'gelo']
-    );
+    if (zero) {
+      await d.runAsync(
+        "UPDATE produtos SET categoria = 'Refrigerantes', destino = 'balcao', sabores = 'gelo', ativo = 1 WHERE id = ?",
+        [zero]
+      );
+    } else {
+      await d.runAsync(
+        "INSERT INTO produtos(codigo, nome, categoria, destino, preco, sabores, ativo) VALUES (?,?,?,?,?,?,1)",
+        ['', 'Schweppes Citrus Zero', 'Refrigerantes', 'balcao', 9, 'gelo']
+      );
+    }
   });
   await setCfg('migr_sabores_individuais', '1');
 }
@@ -140,6 +153,43 @@ async function migrarSalgadinhosDiversos() {
     }
   });
   await setCfg('migr_salgadinhos_diversos', '1');
+}
+
+// Sincroniza preços, categorias, destinos, sabores e novos itens do CARDAPIO
+// sem apagar estoque, mínimo ou controle já configurados.
+async function migrarCatalogoV2() {
+  const d = await db();
+  if ((await cfg('migr_catalogo_v2')) === '1') return;
+
+  const existentes = await d.getAllAsync('SELECT id, nome FROM produtos');
+  const porNome = new Map(existentes.map((p) => [p.nome, p.id]));
+  const obsoletos = ['Refrigerante Lata', 'Salgadinho Pequeno', 'Salgadinho Grande'];
+
+  await d.withTransactionAsync(async () => {
+    for (const [codigo, nome, categoria, destino, preco, sabores] of CARDAPIO) {
+      const id = porNome.get(nome);
+      if (id) {
+        await d.runAsync(
+          `UPDATE produtos
+              SET codigo = ?, categoria = ?, destino = ?, preco = ?, sabores = ?, ativo = 1
+            WHERE id = ?`,
+          [codigo || '', categoria, destino, preco, sabores || null, id]
+        );
+      } else {
+        await d.runAsync(
+          `INSERT INTO produtos(codigo, nome, categoria, destino, preco, sabores, ativo)
+           VALUES (?, ?, ?, ?, ?, ?, 1)`,
+          [codigo || '', nome, categoria, destino, preco, sabores || null]
+        );
+      }
+    }
+
+    for (const nomeAntigo of obsoletos) {
+      await d.runAsync('UPDATE produtos SET ativo = 0 WHERE nome = ?', [nomeAntigo]);
+    }
+  });
+
+  await setCfg('migr_catalogo_v2', '1');
 }
 
 // Migração: bebidas (exceto caipirinha, suco e batida) passam do bar para o balcão
@@ -331,3 +381,6 @@ export async function relatorio(de, ate, topN = 8) {
   ds.forEach((x) => { dest[x.destino] = x.v; });
   return { n: t.n, total: t.total, taxa: t.taxa, desconto: t.desconto, pag, dest, dias, top, horas, cats };
 }
+
+
+

@@ -86,7 +86,7 @@ export async function iniciarBanco() {
 
 // Refrigerante lata exige sabor (Coca, Fanta, etc.). Gelo fica opcional na tela do pedido.
 async function migrarRefriSabores() {
-  const dbDebug = await db();
+  const d = await db();
   if ((await cfg('migr_refri_sabores')) === '1') return;
   await d.runAsync(
     "UPDATE produtos SET sabores = 'refrigerantes' WHERE codigo = '102' OR nome = 'Refrigerante Lata'"
@@ -394,6 +394,7 @@ export async function relatorio(de, ate, topN = 8) {
   ds.forEach((x) => { dest[x.destino] = x.v; });
   return { n: t.n, total: t.total, taxa: t.taxa, desconto: t.desconto, pag, dest, dias, top, horas, cats };
 }
+
 
 
 
